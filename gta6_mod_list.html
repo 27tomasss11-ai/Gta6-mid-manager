@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GTA 6 Mod List Manager</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1115;
+      color: #f0f2f5;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #181b21;
+      border: 1px solid #2b303a;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 0.25rem;
+      color: #ff6b9d;
+    }
+    p.subtitle {
+      font-size: 0.9rem;
+      color: #9aa3b2;
+      margin-bottom: 1.5rem;
+    }
+    .add-form {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+    }
+    input[type="text"], select {
+      background: #0f1115;
+      border: 1px solid #2b303a;
+      color: #f0f2f5;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    input[type="text"] { flex: 1; min-width: 180px; }
+    button {
+      background: #ff6b9d;
+      color: #0f1115;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-secondary {
+      background: #2b303a;
+      color: #f0f2f5;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.7rem;
+    }
+    .btn-danger {
+      background: #3a1f24;
+      color: #ff8080;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.65rem;
+    }
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: #9aa3b2;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #2b303a;
+    }
+    .mod-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .mod-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: #0f1115;
+      border: 1px solid #2b303a;
+      padding: 0.75rem;
+      border-radius: 8px;
+    }
+    .mod-item.disabled { opacity: 0.55; }
+    .mod-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex: 1;
+      min-width: 0;
+    }
+    .mod-name {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tag {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 999px;
+      background: #252a34;
+      color: #cbd2df;
+      white-space: nowrap;
+    }
+    .empty {
+      text-align: center;
+      color: #7d8594;
+      padding: 2rem 0;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>GTA 6 Mod List Manager</h1>
+    <p class="subtitle">Simple local checklist for tracking and toggling your mods (saved in your browser).</p>
+
+    <form class="add-form" id="modForm">
+      <input type="text" id="modName" placeholder="Mod name (e.g. Vice City Lighting)" required>
+      <select id="modCategory">
+        <option value="Script">Script</option>
+        <option value="Graphics">Graphics</option>
+        <option value="Vehicle">Vehicle</option>
+        <option value="Gameplay">Gameplay</option>
+        <option value="UI">UI</option>
+        <option value="Other">Other</option>
+      </select>
+      <button type="submit">Add Mod</button>
+    </form>
+
+    <div class="stats">
+      <span id="countText">0 mods (0 enabled)</span>
+      <button class="btn-secondary" id="clearDisabledBtn" type="button">Clear Disabled</button>
+    </div>
+
+    <ul class="mod-list" id="modList"></ul>
+    <div class="empty" id="emptyMsg">No mods added yet. Add one above to get started!</div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "gta6_mod_list_v1";
+    let mods = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    const modForm = document.getElementById("modForm");
+    const modName = document.getElementById("modName");
+    const modCategory = document.getElementById("modCategory");
+    const modList = document.getElementById("modList");
+    const countText = document.getElementById("countText");
+    const emptyMsg = document.getElementById("emptyMsg");
+    const clearDisabledBtn = document.getElementById("clearDisabledBtn");
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mods));
+    }
+
+    function render() {
+      modList.innerHTML = "";
+      emptyMsg.style.display = mods.length === 0 ? "block" : "none";
+      const enabledCount = mods.filter(m => m.enabled).length;
+      countText.textContent = `${mods.length} mod${mods.length === 1 ? "" : "s"} (${enabledCount} enabled)`;
+
+      mods.forEach((mod, index) => {
+        const li = document.createElement("li");
+        li.className = "mod-item" + (mod.enabled ? "" : " disabled");
+
+        li.innerHTML = `
+          <div class="mod-left">
+            <input type="checkbox" ${mod.enabled ? "checked" : ""} aria-label="Toggle ${mod.name}">
+            <span class="mod-name"></span>
+            <span class="tag">${mod.category}</span>
+          </div>
+          <button class="btn-danger" type="button">Remove</button>
+        `;
+
+        li.querySelector(".mod-name").textContent = mod.name;
+        li.querySelector("input[type='checkbox']").addEventListener("change", () => {
+          mods[index].enabled = !mods[index].enabled;
+          save();
+          render();
+        });
+        li.querySelector(".btn-danger").addEventListener("click", () => {
+          mods.splice(index, 1);
+          save();
+          render();
+        });
+
+        modList.appendChild(li);
+      });
+    }
+
+    modForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = modName.value.trim();
+      if (!name) return;
+      mods.push({ name, category: modCategory.value, enabled: true });
+      modName.value = "";
+      save();
+      render();
+    });
+
+    clearDisabledBtn.addEventListener("click", () => {
+      mods = mods.filter(m => m.enabled);
+      save();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
